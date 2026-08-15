@@ -1,0 +1,1001 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AURA — Voice Control Panel</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;500;600;700;800&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#090c12;
+    --bg-grid: rgba(140,160,200,0.05);
+    --panel:#10141d;
+    --panel-2:#141926;
+    --border: rgba(140,160,200,0.14);
+    --border-soft: rgba(140,160,200,0.08);
+    --cyan:#43e7d0;
+    --cyan-dim: rgba(67,231,208,0.15);
+    --violet:#8b7cff;
+    --violet-dim: rgba(139,124,255,0.15);
+    --amber:#ffb454;
+    --red:#ff6b6b;
+    --text:#e7ecf5;
+    --muted:#7c879c;
+    --muted-2:#4f5868;
+    --radius: 14px;
+    --font-display:'Sora', sans-serif;
+    --font-body:'Inter', sans-serif;
+    --font-mono:'JetBrains Mono', monospace;
+  }
+
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{
+    background:
+      radial-gradient(circle at 20% 0%, rgba(139,124,255,0.08), transparent 45%),
+      radial-gradient(circle at 85% 15%, rgba(67,231,208,0.07), transparent 40%),
+      var(--bg);
+    color:var(--text);
+    font-family:var(--font-body);
+    min-height:100vh;
+    -webkit-font-smoothing:antialiased;
+  }
+  body::before{
+    content:"";
+    position:fixed; inset:0;
+    background-image:
+      linear-gradient(var(--bg-grid) 1px, transparent 1px),
+      linear-gradient(90deg, var(--bg-grid) 1px, transparent 1px);
+    background-size: 42px 42px;
+    pointer-events:none;
+    mask-image: radial-gradient(ellipse at 50% 0%, black 0%, transparent 70%);
+    z-index:0;
+  }
+  ::selection{ background: var(--cyan-dim); color:var(--cyan); }
+  ::-webkit-scrollbar{ width:8px; height:8px; }
+  ::-webkit-scrollbar-thumb{ background: var(--border); border-radius:8px; }
+  ::-webkit-scrollbar-track{ background:transparent; }
+
+  button, select, input{ font-family:inherit; }
+  button{ cursor:pointer; }
+  button:focus-visible, select:focus-visible, input:focus-visible{
+    outline: 2px solid var(--cyan); outline-offset:2px;
+  }
+
+  .shell{
+    position:relative; z-index:1;
+    max-width:1320px;
+    margin:0 auto;
+    padding: 20px 22px 40px;
+  }
+
+  /* ---------- HEADER ---------- */
+  header{
+    display:flex; align-items:center; justify-content:space-between;
+    padding: 6px 2px 22px;
+    border-bottom:1px solid var(--border-soft);
+    margin-bottom:22px;
+    flex-wrap:wrap; gap:12px;
+  }
+  .brand{ display:flex; align-items:center; gap:12px; }
+  .brand svg{ display:block; }
+  .brand-text h1{
+    font-family:var(--font-display); font-weight:800; font-size:22px;
+    letter-spacing:0.08em; margin:0; color:var(--text);
+  }
+  .brand-text p{
+    margin:2px 0 0; font-size:12px; color:var(--muted);
+    font-family:var(--font-mono); letter-spacing:0.04em;
+  }
+  .header-right{ display:flex; align-items:center; gap:10px; }
+  .pill{
+    display:flex; align-items:center; gap:7px;
+    font-family:var(--font-mono); font-size:11.5px; color:var(--muted);
+    border:1px solid var(--border); border-radius:999px;
+    padding:6px 12px; background: var(--panel);
+  }
+  .pill .dot{ width:7px; height:7px; border-radius:50%; background:var(--muted-2); flex-shrink:0; }
+  .pill.on .dot{ background: var(--cyan); box-shadow: 0 0 8px var(--cyan); }
+  .pill.off .dot{ background: var(--red); }
+  .icon-btn{
+    background: var(--panel); border:1px solid var(--border); color:var(--muted);
+    width:36px; height:36px; border-radius:10px;
+    display:flex; align-items:center; justify-content:center;
+    transition: border-color .15s, color .15s;
+  }
+  .icon-btn:hover{ color:var(--text); border-color: var(--cyan); }
+
+  /* ---------- LAYOUT ---------- */
+  .grid{
+    display:grid;
+    grid-template-columns: 240px minmax(0,1fr) 340px;
+    gap:18px;
+    align-items:start;
+  }
+  @media (max-width: 980px){
+    .grid{ grid-template-columns: 1fr; }
+  }
+
+  .panel{
+    background: linear-gradient(180deg, var(--panel), var(--panel-2));
+    border:1px solid var(--border);
+    border-radius: var(--radius);
+    padding:18px;
+  }
+  .panel-title{
+    font-family:var(--font-mono); font-size:11px; letter-spacing:0.12em;
+    color:var(--muted); text-transform:uppercase;
+    margin:0 0 14px; display:flex; align-items:center; gap:8px;
+  }
+  .panel-title::after{ content:""; flex:1; height:1px; background:var(--border-soft); }
+
+  /* ---------- TELEMETRY ---------- */
+  .telemetry-row{
+    display:flex; align-items:baseline; justify-content:space-between;
+    padding:9px 0; border-bottom:1px solid var(--border-soft);
+  }
+  .telemetry-row:last-child{ border-bottom:none; }
+  .telemetry-label{ font-size:12px; color:var(--muted); }
+  .telemetry-value{ font-family:var(--font-mono); font-size:13px; color:var(--text); text-align:right; }
+  .telemetry-value.accent{ color:var(--cyan); }
+  .telemetry-value.warn{ color:var(--amber); }
+
+  .battery-track{
+    width:100%; height:6px; border-radius:4px; background:rgba(140,160,200,0.12);
+    margin-top:8px; overflow:hidden;
+  }
+  .battery-fill{ height:100%; border-radius:4px; background: linear-gradient(90deg, var(--violet), var(--cyan)); transition:width .4s; }
+
+  .note-small{
+    margin-top:14px; padding:10px 12px; border-radius:10px;
+    background: rgba(255,180,84,0.07); border:1px solid rgba(255,180,84,0.22);
+    font-size:11.5px; line-height:1.5; color: #d8b98a;
+  }
+
+  /* ---------- ORB / CENTER ---------- */
+  .center-panel{ padding:26px 20px; }
+  .orb-stage{
+    position:relative;
+    height:270px;
+    display:flex; align-items:center; justify-content:center;
+    margin-bottom:14px;
+  }
+  .radar-ring{
+    position:absolute; border-radius:50%;
+    border:1px solid var(--border-soft);
+  }
+  .radar-ring.r1{ width:260px; height:260px; }
+  .radar-ring.r2{ width:200px; height:200px; }
+  .radar-sweep{
+    position:absolute; width:260px; height:260px; border-radius:50%;
+    background: conic-gradient(from 0deg, rgba(67,231,208,0.25), transparent 35%);
+    animation: spin 6s linear infinite;
+    opacity:0.7;
+  }
+  @keyframes spin{ to{ transform: rotate(360deg); } }
+
+  .orb{
+    position:relative; width:132px; height:132px; border-radius:50%;
+    background: radial-gradient(circle at 35% 30%, rgba(67,231,208,0.5), rgba(139,124,255,0.25) 55%, rgba(9,12,18,0.9) 78%);
+    border:1px solid rgba(67,231,208,0.4);
+    box-shadow: 0 0 40px rgba(67,231,208,0.18), inset 0 0 30px rgba(67,231,208,0.15);
+    display:flex; align-items:center; justify-content:center;
+    animation: breathe 3.6s ease-in-out infinite;
+    transition: box-shadow .3s, border-color .3s;
+  }
+  @keyframes breathe{
+    0%,100%{ transform:scale(1); }
+    50%{ transform:scale(1.045); }
+  }
+  .orb.listening{
+    border-color: rgba(67,231,208,0.9);
+    box-shadow: 0 0 60px rgba(67,231,208,0.4), inset 0 0 34px rgba(67,231,208,0.3);
+    animation: breathe 1.1s ease-in-out infinite;
+  }
+  .orb.thinking{
+    border-color: rgba(139,124,255,0.9);
+    box-shadow: 0 0 60px rgba(139,124,255,0.4), inset 0 0 34px rgba(139,124,255,0.3);
+  }
+  .orb.speaking{
+    border-color: rgba(255,180,84,0.9);
+    box-shadow: 0 0 60px rgba(255,180,84,0.35), inset 0 0 34px rgba(255,180,84,0.25);
+  }
+  .bars{ display:flex; align-items:center; gap:4px; height:36px; }
+  .bars span{
+    width:4px; border-radius:3px; background: var(--cyan);
+    height:8px; display:block;
+    transition: height .12s ease, background .3s;
+  }
+  .orb.thinking .bars span{ background: var(--violet); animation: pulse-h 1s ease-in-out infinite; }
+  .orb.thinking .bars span:nth-child(2){ animation-delay:.1s; }
+  .orb.thinking .bars span:nth-child(3){ animation-delay:.2s; }
+  .orb.thinking .bars span:nth-child(4){ animation-delay:.3s; }
+  .orb.thinking .bars span:nth-child(5){ animation-delay:.4s; }
+  @keyframes pulse-h{ 0%,100%{ height:8px; } 50%{ height:28px; } }
+  .orb.speaking .bars span{ background: var(--amber); }
+
+  .status-line{
+    text-align:center; font-family:var(--font-mono); font-size:12.5px;
+    color:var(--muted); min-height:18px; margin-bottom:18px; letter-spacing:0.02em;
+  }
+  .status-line.active{ color: var(--cyan); }
+
+  .control-row{ display:flex; gap:10px; align-items:center; }
+  .mic-btn{
+    width:52px; height:52px; border-radius:50%; flex-shrink:0;
+    background: var(--cyan-dim); border:1px solid rgba(67,231,208,0.5);
+    display:flex; align-items:center; justify-content:center;
+    color: var(--cyan); transition: transform .15s, background .2s;
+  }
+  .mic-btn:hover{ transform: scale(1.05); }
+  .mic-btn.listening{ background: rgba(255,107,107,0.15); border-color: rgba(255,107,107,0.6); color: var(--red); }
+  .mic-btn:disabled{ opacity:0.4; cursor:not-allowed; }
+
+  .text-input{
+    flex:1; background: rgba(255,255,255,0.03); border:1px solid var(--border);
+    border-radius:12px; padding:14px 16px; color:var(--text); font-size:14px;
+  }
+  .text-input::placeholder{ color: var(--muted-2); }
+  .send-btn{
+    background: var(--cyan); color:#052624; border:none; border-radius:12px;
+    padding:0 20px; height:52px; font-weight:600; font-size:14px;
+    display:flex; align-items:center; gap:8px; flex-shrink:0;
+    transition: filter .15s;
+  }
+  .send-btn:hover{ filter:brightness(1.08); }
+  .send-btn:disabled{ opacity:0.5; cursor:not-allowed; }
+
+  .chips{ display:flex; flex-wrap:wrap; gap:8px; margin-top:16px; }
+  .chip{
+    font-family:var(--font-mono); font-size:11.5px; color:var(--muted);
+    border:1px solid var(--border); border-radius:999px; padding:7px 13px;
+    background:transparent; transition: border-color .15s, color .15s;
+  }
+  .chip:hover{ color:var(--cyan); border-color: var(--cyan); }
+
+  /* ---------- LOG / CHAT ---------- */
+  .log-panel{ display:flex; flex-direction:column; height:100%; }
+  .log-scroll{
+    flex:1; overflow-y:auto; max-height:420px; min-height:240px;
+    display:flex; flex-direction:column; gap:10px; padding-right:4px;
+  }
+  .log-empty{
+    color:var(--muted-2); font-size:12.5px; font-family:var(--font-mono);
+    padding: 30px 4px; text-align:center; line-height:1.6;
+  }
+  .entry{ font-size:13px; line-height:1.5; }
+  .entry .who{
+    font-family:var(--font-mono); font-size:10.5px; letter-spacing:0.08em;
+    text-transform:uppercase; margin-bottom:4px; display:flex; align-items:center; gap:6px;
+  }
+  .entry.user .who{ color: var(--violet); }
+  .entry.aura .who{ color: var(--cyan); }
+  .entry .who .ts{ color: var(--muted-2); font-weight:400; text-transform:none; letter-spacing:0; }
+  .entry .bubble{
+    background: rgba(255,255,255,0.03); border:1px solid var(--border-soft);
+    border-radius:10px; padding:10px 12px; color: var(--text);
+  }
+  .entry.user .bubble{ border-color: rgba(139,124,255,0.25); }
+  .entry.aura .bubble{ border-color: rgba(67,231,208,0.2); }
+
+  .log-footer{
+    display:flex; justify-content:space-between; align-items:center;
+    margin-top:14px; padding-top:12px; border-top:1px solid var(--border-soft);
+  }
+  .text-btn{
+    background:none; border:none; color:var(--muted); font-size:11.5px;
+    font-family:var(--font-mono); display:flex; align-items:center; gap:5px;
+  }
+  .text-btn:hover{ color: var(--red); }
+
+  /* ---------- NOTES ---------- */
+  .notes-panel{ margin-top:18px; }
+  .notes-list{ display:flex; flex-direction:column; gap:8px; max-height:180px; overflow-y:auto; margin-bottom:12px; }
+  .note-item{
+    display:flex; justify-content:space-between; gap:10px; align-items:flex-start;
+    background: rgba(255,255,255,0.03); border:1px solid var(--border-soft);
+    border-radius:10px; padding:9px 11px; font-size:12.5px; line-height:1.5;
+  }
+  .note-item .note-txt{ flex:1; }
+  .note-item .note-del{ color:var(--muted-2); background:none; border:none; font-size:14px; line-height:1; flex-shrink:0; }
+  .note-item .note-del:hover{ color: var(--red); }
+  .note-add{ display:flex; gap:8px; }
+  .note-add input{
+    flex:1; background: rgba(255,255,255,0.03); border:1px solid var(--border);
+    border-radius:9px; padding:9px 11px; color:var(--text); font-size:12.5px;
+  }
+  .note-add button{
+    background: var(--violet-dim); border:1px solid rgba(139,124,255,0.5);
+    color: var(--violet); border-radius:9px; padding:0 14px; font-size:12px; font-weight:600;
+  }
+
+  /* ---------- SETTINGS DRAWER ---------- */
+  .backdrop{
+    position:fixed; inset:0; background:rgba(4,6,10,0.6);
+    backdrop-filter: blur(2px);
+    display:none; align-items:flex-start; justify-content:flex-end;
+    z-index:20;
+  }
+  .backdrop.open{ display:flex; }
+  .drawer{
+    width:340px; max-width:88vw; height:100%;
+    background: var(--panel-2); border-left:1px solid var(--border);
+    padding:22px; overflow-y:auto;
+  }
+  .drawer h2{
+    font-family:var(--font-display); font-size:16px; margin:0 0 18px;
+    display:flex; justify-content:space-between; align-items:center;
+  }
+  .field{ margin-bottom:18px; }
+  .field label{
+    display:block; font-family:var(--font-mono); font-size:11px; color:var(--muted);
+    text-transform:uppercase; letter-spacing:0.08em; margin-bottom:8px;
+  }
+  .field select, .field input[type=range]{ width:100%; }
+  select{
+    background: var(--panel); border:1px solid var(--border); color:var(--text);
+    border-radius:9px; padding:9px 10px; font-size:13px; width:100%;
+  }
+  .toggle-row{ display:flex; align-items:center; justify-content:space-between; }
+  .switch{ position:relative; width:40px; height:22px; }
+  .switch input{ opacity:0; width:0; height:0; }
+  .slider-toggle{
+    position:absolute; inset:0; background: var(--border); border-radius:22px; transition:.2s; cursor:pointer;
+  }
+  .slider-toggle::before{
+    content:""; position:absolute; width:16px; height:16px; left:3px; top:3px;
+    background:var(--text); border-radius:50%; transition:.2s;
+  }
+  .switch input:checked + .slider-toggle{ background: var(--cyan-dim); border:1px solid var(--cyan); }
+  .switch input:checked + .slider-toggle::before{ transform: translateX(18px); background:var(--cyan); }
+  .drawer .danger-btn{
+    width:100%; margin-top:6px; background: rgba(255,107,107,0.1); border:1px solid rgba(255,107,107,0.4);
+    color: var(--red); border-radius:9px; padding:10px; font-size:12.5px; font-weight:600;
+  }
+
+  /* ---------- CONFIRM MODAL ---------- */
+  .confirm-backdrop{
+    position:fixed; inset:0; background:rgba(4,6,10,0.7); z-index:30;
+    display:none; align-items:center; justify-content:center; padding:20px;
+  }
+  .confirm-backdrop.open{ display:flex; }
+  .confirm-box{
+    background: var(--panel-2); border:1px solid var(--amber); border-radius:14px;
+    padding:22px; max-width:360px; width:100%;
+  }
+  .confirm-box h3{ margin:0 0 8px; font-family:var(--font-display); font-size:16px; color:var(--amber); }
+  .confirm-box p{ margin:0 0 18px; font-size:13px; color:var(--muted); line-height:1.5; }
+  .confirm-actions{ display:flex; gap:10px; }
+  .confirm-actions button{
+    flex:1; border-radius:9px; padding:10px; font-size:13px; font-weight:600; border:1px solid var(--border);
+    background: transparent; color: var(--text);
+  }
+  .confirm-actions .primary{ background: var(--amber); color:#2b1a00; border:none; }
+
+  .sr-only{
+    position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0,0,0,0);
+  }
+
+  @media (prefers-reduced-motion: reduce){
+    .orb, .radar-sweep, .bars span{ animation:none !important; }
+  }
+</style>
+</head>
+<body>
+
+<div class="shell">
+
+  <header>
+    <div class="brand">
+      <svg width="34" height="34" viewBox="0 0 34 34" fill="none">
+        <circle cx="17" cy="17" r="16" stroke="#43e7d0" stroke-opacity="0.4"/>
+        <circle cx="17" cy="17" r="10.5" stroke="#8b7cff" stroke-opacity="0.6"/>
+        <circle cx="17" cy="17" r="4.5" fill="#43e7d0"/>
+      </svg>
+      <div class="brand-text">
+        <h1>AURA</h1>
+        <p>voice control panel · browser edition</p>
+      </div>
+    </div>
+    <div class="header-right">
+      <div class="pill" id="netPill"><span class="dot"></span><span id="netLabel">checking…</span></div>
+      <div class="pill"><span class="dot on"></span><span id="clockPill">--:--:--</span></div>
+      <button class="icon-btn" id="settingsBtn" title="Settings" aria-label="Open settings">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 11-2.83 2.83l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-4 0v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 11-2.83-2.83l.06-.06A1.65 1.65 0 004.6 15a1.65 1.65 0 00-1.51-1H3a2 2 0 010-4h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 112.83-2.83l.06.06A1.65 1.65 0 009 4.6a1.65 1.65 0 001-1.51V3a2 2 0 014 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 112.83 2.83l-.06.06A1.65 1.65 0 0019.4 9a1.65 1.65 0 001.51 1H21a2 2 0 010 4h-.09a1.65 1.65 0 00-1.51 1z"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <div class="grid">
+
+    <!-- TELEMETRY -->
+    <div class="panel">
+      <p class="panel-title">Telemetry</p>
+      <div class="telemetry-row"><span class="telemetry-label">Date</span><span class="telemetry-value" id="dateVal">—</span></div>
+      <div class="telemetry-row"><span class="telemetry-label">Time</span><span class="telemetry-value accent" id="timeVal">—</span></div>
+      <div class="telemetry-row"><span class="telemetry-label">Network</span><span class="telemetry-value" id="netVal">—</span></div>
+      <div class="telemetry-row"><span class="telemetry-label">Session</span><span class="telemetry-value" id="uptimeVal">00:00:00</span></div>
+      <div style="margin-top:6px;">
+        <div class="telemetry-row" style="border:none; padding-bottom:2px;">
+          <span class="telemetry-label">Battery</span>
+          <span class="telemetry-value" id="battVal">n/a</span>
+        </div>
+        <div class="battery-track"><div class="battery-fill" id="battFill" style="width:0%;"></div></div>
+      </div>
+
+      <div class="note-small">
+        AURA runs entirely in this browser tab, so OS-level actions from the original brief — CPU/RAM readouts, shutdown, restart, lock, real screenshots — aren't reachable from here. Voice, search, notes, and AI conversation are fully live.
+      </div>
+
+      <p class="panel-title" style="margin-top:22px;">Notes</p>
+      <div class="notes-panel">
+        <div class="notes-list" id="notesList">
+          <div class="log-empty" id="notesEmpty">No notes yet. Say "note: ..." or add one below.</div>
+        </div>
+        <div class="note-add">
+          <input type="text" id="noteInput" placeholder="Quick note…" aria-label="Add a note">
+          <button id="noteAddBtn">Add</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- CENTER / ORB -->
+    <div class="panel center-panel">
+      <div class="orb-stage">
+        <div class="radar-sweep"></div>
+        <div class="radar-ring r1"></div>
+        <div class="radar-ring r2"></div>
+        <div class="orb" id="orb">
+          <div class="bars" id="bars">
+            <span></span><span></span><span></span><span></span><span></span>
+          </div>
+        </div>
+      </div>
+      <p class="status-line" id="statusLine">Say something, or type a command below.</p>
+
+      <div class="control-row">
+        <button class="mic-btn" id="micBtn" title="Hold to talk" aria-label="Start voice command">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0014 0M12 19v3"/></svg>
+        </button>
+        <input type="text" class="text-input" id="textInput" placeholder="Type a command — e.g. “open youtube” or “what's my battery?”">
+        <button class="send-btn" id="sendBtn">Send</button>
+      </div>
+
+      <div class="chips">
+        <button class="chip" data-cmd="What's my battery status?">battery status</button>
+        <button class="chip" data-cmd="Open YouTube">open youtube</button>
+        <button class="chip" data-cmd="Search Google for AI mini projects">search google</button>
+        <button class="chip" data-cmd="What time is it?">current time</button>
+        <button class="chip" data-cmd="Explain artificial intelligence in simple words">explain AI</button>
+        <button class="chip" data-cmd="Note: submit the AI project tomorrow">create a note</button>
+      </div>
+    </div>
+
+    <!-- LOG -->
+    <div class="panel log-panel">
+      <p class="panel-title">Conversation Log</p>
+      <div class="log-scroll" id="logScroll">
+        <div class="log-empty" id="logEmpty">No activity yet — this session's commands and responses will appear here, saved for next time.</div>
+      </div>
+      <div class="log-footer">
+        <span style="font-family:var(--font-mono); font-size:11px; color:var(--muted-2);" id="entryCount">0 entries</span>
+        <button class="text-btn" id="clearLogBtn">
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M8 6V4a2 2 0 012-2h4a2 2 0 012 2v2m3 0l-1 14a2 2 0 01-2 2H7a2 2 0 01-2-2L4 6"/></svg>
+          clear
+        </button>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<!-- SETTINGS DRAWER -->
+<div class="backdrop" id="settingsBackdrop">
+  <div class="drawer">
+    <h2>Settings
+      <button class="icon-btn" id="closeSettings" aria-label="Close settings">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6L6 18M6 6l12 12"/></svg>
+      </button>
+    </h2>
+
+    <div class="field">
+      <label>Assistant voice</label>
+      <select id="voiceSelect"></select>
+    </div>
+
+    <div class="field">
+      <label>Speech rate — <span id="rateLabel">1.0×</span></label>
+      <input type="range" id="rateRange" min="0.6" max="1.6" step="0.1" value="1">
+    </div>
+
+    <div class="field toggle-row">
+      <label style="margin:0;">Speak responses aloud</label>
+      <label class="switch">
+        <input type="checkbox" id="speakToggle" checked>
+        <span class="slider-toggle"></span>
+      </label>
+    </div>
+
+    <div class="field toggle-row">
+      <label style="margin:0;">Save conversation log</label>
+      <label class="switch">
+        <input type="checkbox" id="persistToggle" checked>
+        <span class="slider-toggle"></span>
+      </label>
+    </div>
+
+    <button class="danger-btn" id="clearNotesBtn">Clear all notes</button>
+    <button class="danger-btn" id="resetAllBtn" style="margin-top:10px;">Reset AURA (clear log + notes)</button>
+  </div>
+</div>
+
+<!-- CONFIRM MODAL for destructive/unsupported OS actions -->
+<div class="confirm-backdrop" id="confirmBackdrop">
+  <div class="confirm-box">
+    <h3 id="confirmTitle">Confirm action</h3>
+    <p id="confirmBody">Are you sure?</p>
+    <div class="confirm-actions">
+      <button id="confirmCancel">Cancel</button>
+      <button class="primary" id="confirmOk">Confirm</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(function(){
+
+  // ---------- STATE ----------
+  let history = [];      // {role, text, ts}
+  let notes = [];        // {id, text}
+  let persistLog = true;
+  let speakEnabled = true;
+  let speechRate = 1.0;
+  let chosenVoice = null;
+
+  const $ = (id) => document.getElementById(id);
+  const orb = $('orb'), bars = $('bars'), statusLine = $('statusLine');
+  const micBtn = $('micBtn'), textInput = $('textInput'), sendBtn = $('sendBtn');
+  const logScroll = $('logScroll'), logEmpty = $('logEmpty'), entryCount = $('entryCount');
+  const notesList = $('notesList'), notesEmpty = $('notesEmpty'), noteInput = $('noteInput');
+
+  // ---------- STORAGE (persistent, personal) ----------
+  async function loadPersisted(){
+    try{
+      const h = await window.storage.get('aura:history', false);
+      if(h && h.value) history = JSON.parse(h.value);
+    }catch(e){ /* no history yet */ }
+    try{
+      const n = await window.storage.get('aura:notes', false);
+      if(n && n.value) notes = JSON.parse(n.value);
+    }catch(e){ /* no notes yet */ }
+    renderLog(); renderNotes();
+  }
+  async function saveHistory(){
+    if(!persistLog) return;
+    try{ await window.storage.set('aura:history', JSON.stringify(history.slice(-200)), false); }catch(e){}
+  }
+  async function saveNotes(){
+    try{ await window.storage.set('aura:notes', JSON.stringify(notes), false); }catch(e){}
+  }
+
+  // ---------- LOG RENDER ----------
+  function addEntry(role, text){
+    const ts = new Date();
+    history.push({role, text, ts: ts.toISOString()});
+    renderLog();
+    saveHistory();
+  }
+  function renderLog(){
+    logScroll.innerHTML = '';
+    if(history.length === 0){
+      logScroll.appendChild(logEmpty);
+      entryCount.textContent = '0 entries';
+      return;
+    }
+    history.slice(-100).forEach(e => {
+      const div = document.createElement('div');
+      div.className = 'entry ' + (e.role === 'user' ? 'user' : 'aura');
+      const time = new Date(e.ts);
+      const hh = String(time.getHours()).padStart(2,'0');
+      const mm = String(time.getMinutes()).padStart(2,'0');
+      div.innerHTML = `<div class="who">${e.role === 'user' ? 'you' : 'aura'} <span class="ts">${hh}:${mm}</span></div><div class="bubble"></div>`;
+      div.querySelector('.bubble').textContent = e.text;
+      logScroll.appendChild(div);
+    });
+    logScroll.scrollTop = logScroll.scrollHeight;
+    entryCount.textContent = history.length + ' entries';
+  }
+
+  // ---------- NOTES RENDER ----------
+  function renderNotes(){
+    notesList.innerHTML = '';
+    if(notes.length === 0){
+      notesList.appendChild(notesEmpty);
+      return;
+    }
+    notes.forEach(n => {
+      const div = document.createElement('div');
+      div.className = 'note-item';
+      const span = document.createElement('span');
+      span.className = 'note-txt';
+      span.textContent = n.text;
+      const btn = document.createElement('button');
+      btn.className = 'note-del';
+      btn.setAttribute('aria-label','Delete note');
+      btn.textContent = '✕';
+      btn.onclick = () => { notes = notes.filter(x => x.id !== n.id); renderNotes(); saveNotes(); };
+      div.appendChild(span); div.appendChild(btn);
+      notesList.appendChild(div);
+    });
+  }
+  function addNote(text){
+    text = text.trim();
+    if(!text) return;
+    notes.push({id: Date.now()+Math.random(), text});
+    renderNotes(); saveNotes();
+  }
+
+  $('noteAddBtn').onclick = () => { addNote(noteInput.value); noteInput.value=''; };
+  noteInput.addEventListener('keydown', e => { if(e.key === 'Enter'){ addNote(noteInput.value); noteInput.value=''; } });
+
+  // ---------- ORB STATES ----------
+  function setOrbState(state){
+    orb.className = 'orb' + (state ? ' ' + state : '');
+    if(state === 'thinking'){
+      const heights = [10,10,10,10,10];
+      bars.querySelectorAll('span').forEach((s,i)=> s.style.height = heights[i]+'px');
+    }
+  }
+  let waveInterval = null;
+  function animateListeningBars(){
+    clearInterval(waveInterval);
+    waveInterval = setInterval(()=>{
+      bars.querySelectorAll('span').forEach(s=>{
+        s.style.height = (6 + Math.random()*30) + 'px';
+      });
+    }, 110);
+  }
+  function stopBars(){
+    clearInterval(waveInterval);
+    bars.querySelectorAll('span').forEach(s => s.style.height = '8px');
+  }
+
+  // ---------- CLOCK / TELEMETRY ----------
+  const startTime = Date.now();
+  function pad(n){ return String(n).padStart(2,'0'); }
+  function tickClock(){
+    const now = new Date();
+    $('timeVal').textContent = now.toLocaleTimeString();
+    $('clockPill').textContent = now.toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'});
+    $('dateVal').textContent = now.toLocaleDateString(undefined, {weekday:'short', year:'numeric', month:'short', day:'numeric'});
+    const up = Math.floor((Date.now()-startTime)/1000);
+    $('uptimeVal').textContent = `${pad(Math.floor(up/3600))}:${pad(Math.floor((up%3600)/60))}:${pad(up%60)}`;
+  }
+  setInterval(tickClock, 1000); tickClock();
+
+  function updateNetwork(){
+    const online = navigator.onLine;
+    $('netVal').textContent = online ? 'Online' : 'Offline';
+    const pill = $('netPill'), label = $('netLabel');
+    pill.classList.toggle('on', online);
+    pill.classList.toggle('off', !online);
+    label.textContent = online ? 'connected' : 'offline';
+  }
+  window.addEventListener('online', updateNetwork);
+  window.addEventListener('offline', updateNetwork);
+  updateNetwork();
+
+  if(navigator.getBattery){
+    navigator.getBattery().then(batt=>{
+      function renderBatt(){
+        const pct = Math.round(batt.level*100);
+        $('battVal').textContent = pct + '%' + (batt.charging ? ' ⚡' : '');
+        $('battFill').style.width = pct + '%';
+      }
+      renderBatt();
+      batt.addEventListener('levelchange', renderBatt);
+      batt.addEventListener('chargingchange', renderBatt);
+    }).catch(()=>{ $('battVal').textContent = 'unavailable'; });
+  } else {
+    $('battVal').textContent = 'not supported';
+  }
+
+  // ---------- TEXT TO SPEECH ----------
+  function populateVoices(){
+    const select = $('voiceSelect');
+    const voices = speechSynthesis.getVoices();
+    if(!voices.length) return;
+    select.innerHTML = '';
+    voices.forEach((v,i) => {
+      const opt = document.createElement('option');
+      opt.value = i; opt.textContent = `${v.name} (${v.lang})`;
+      select.appendChild(opt);
+    });
+    const preferred = voices.findIndex(v => /en/i.test(v.lang));
+    select.value = preferred >= 0 ? preferred : 0;
+    chosenVoice = voices[select.value];
+  }
+  if('speechSynthesis' in window){
+    populateVoices();
+    speechSynthesis.onvoiceschanged = populateVoices;
+  }
+  $('voiceSelect').addEventListener('change', e => {
+    chosenVoice = speechSynthesis.getVoices()[e.target.value];
+  });
+  $('rateRange').addEventListener('input', e => {
+    speechRate = parseFloat(e.target.value);
+    $('rateLabel').textContent = speechRate.toFixed(1) + '×';
+  });
+  $('speakToggle').addEventListener('change', e => { speakEnabled = e.target.checked; });
+  $('persistToggle').addEventListener('change', e => { persistLog = e.target.checked; });
+
+  function speak(text){
+    if(!speakEnabled || !('speechSynthesis' in window)) return;
+    speechSynthesis.cancel();
+    const utter = new SpeechSynthesisUtterance(text);
+    utter.rate = speechRate;
+    if(chosenVoice) utter.voice = chosenVoice;
+    utter.onstart = () => setOrbState('speaking');
+    utter.onend = () => setOrbState('');
+    speechSynthesis.speak(utter);
+  }
+
+  // ---------- CONFIRM MODAL ----------
+  function confirmAction(title, body){
+    return new Promise(resolve => {
+      $('confirmTitle').textContent = title;
+      $('confirmBody').textContent = body;
+      $('confirmBackdrop').classList.add('open');
+      const cleanup = (val) => {
+        $('confirmBackdrop').classList.remove('open');
+        $('confirmOk').onclick = null; $('confirmCancel').onclick = null;
+        resolve(val);
+      };
+      $('confirmOk').onclick = () => cleanup(true);
+      $('confirmCancel').onclick = () => cleanup(false);
+    });
+  }
+
+  // ---------- AI CONVERSATION (Claude API) ----------
+  async function askAI(prompt){
+    try{
+      const response = await fetch("https://api.anthropic.com/v1/messages", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          model: "claude-sonnet-4-6",
+          max_tokens: 1000,
+          system: "You are AURA, a concise, friendly voice assistant embedded in a browser control panel. Keep answers conversational and under 80 words unless the user clearly wants depth. Never claim to control the user's operating system, files, or hardware — you only run inside this browser tab.",
+          messages: [{ role: "user", content: prompt }]
+        })
+      });
+      const data = await response.json();
+      const text = (data.content || []).map(b => b.text || '').join('\n').trim();
+      return text || "I couldn't generate a response for that just now.";
+    }catch(err){
+      return "I ran into a problem reaching the AI service. Please check your connection and try again.";
+    }
+  }
+
+  // ---------- COMMAND PROCESSOR ----------
+  const APP_LINKS = {
+    youtube: 'https://www.youtube.com',
+    gmail: 'https://mail.google.com',
+    maps: 'https://maps.google.com',
+    spotify: 'https://open.spotify.com',
+    github: 'https://github.com',
+    drive: 'https://drive.google.com',
+    wikipedia: 'https://www.wikipedia.org',
+    calendar: 'https://calendar.google.com'
+  };
+
+  async function processCommand(raw){
+    const cmd = raw.trim();
+    const lower = cmd.toLowerCase();
+    if(!cmd) return;
+
+    addEntry('user', cmd);
+    setOrbState('thinking'); statusLine.textContent = 'Processing…'; statusLine.classList.add('active');
+
+    let reply = null;
+
+    // greetings
+    if(/^(hi|hello|hey)\b/.test(lower)){
+      reply = "Hey there — I'm AURA. Ask me to open a site, check the time, jot a note, or just chat.";
+    }
+    // time
+    else if(/what.*time|current time|tell me the time/.test(lower)){
+      reply = `It's currently ${new Date().toLocaleTimeString()}.`;
+    }
+    // date
+    else if(/what.*date|today'?s date|current date/.test(lower)){
+      reply = `Today is ${new Date().toLocaleDateString(undefined,{weekday:'long', year:'numeric', month:'long', day:'numeric'})}.`;
+    }
+    // battery
+    else if(/battery/.test(lower)){
+      const val = $('battVal').textContent;
+      reply = val && val !== 'not supported' && val !== 'unavailable'
+        ? `Your battery is at ${val}.`
+        : "This browser won't share battery data with me — try checking your system tray.";
+    }
+    // network
+    else if(/internet|network status|am i online|connected to/.test(lower)){
+      reply = navigator.onLine ? "You're online and connected." : "It looks like you're currently offline.";
+    }
+    // system status / uptime
+    else if(/system status|uptime|how long.*running/.test(lower)){
+      reply = `This session has been running for ${$('uptimeVal').textContent}. CPU and RAM usage aren't accessible from a browser tab — that would need a native app.`;
+    }
+    // screenshot
+    else if(/screenshot/.test(lower)){
+      reply = "I can't capture your screen from inside a browser tab for security reasons — your OS's own screenshot shortcut is the way to go here.";
+    }
+    // volume
+    else if(/mute/.test(lower)){
+      speakEnabled = false; $('speakToggle').checked = false;
+      reply = "Muted — I'll stay silent until you turn speech back on in settings.";
+    }
+    else if(/(increase|raise|turn up).*volume/.test(lower)){
+      speechRate = Math.min(1.6, speechRate + 0.1); $('rateRange').value = speechRate; $('rateLabel').textContent = speechRate.toFixed(1)+'×';
+      reply = "I can't change your system volume from here, but I've nudged my own speaking rate up a notch.";
+    }
+    else if(/(decrease|lower|turn down).*volume/.test(lower)){
+      speechRate = Math.max(0.6, speechRate - 0.1); $('rateRange').value = speechRate; $('rateLabel').textContent = speechRate.toFixed(1)+'×';
+      reply = "Can't touch your system volume from the browser, but I've slowed my own pace down a bit.";
+    }
+    // notes
+    else if(/^(note|create a note|remember)[:\s]+(.+)/i.test(cmd)){
+      const m = cmd.match(/^(note|create a note|remember)[:\s]+(.+)/i);
+      addNote(m[2]);
+      reply = `Noted: "${m[2]}"`;
+    }
+    else if(/read (my )?notes|show (my )?notes|what.*notes/.test(lower)){
+      reply = notes.length ? `You have ${notes.length} note${notes.length>1?'s':''}: ` + notes.map(n=>n.text).join('; ') : "You don't have any notes saved yet.";
+    }
+    else if(/clear (all )?notes/.test(lower)){
+      const ok = await confirmAction('Clear all notes?', 'This removes every saved note. This can\'t be undone.');
+      if(ok){ notes = []; renderNotes(); saveNotes(); reply = "All notes cleared."; }
+      else reply = "Okay, I left your notes as they are.";
+    }
+    // shutdown / restart / lock — browser can't do these, always explain + confirm the "intent" only
+    else if(/(shut ?down|restart|lock)( the)?( computer| laptop| system)?/.test(lower)){
+      const action = /shut ?down/.test(lower) ? 'shut down' : /restart/.test(lower) ? 'restart' : 'lock';
+      const ok = await confirmAction(`${action[0].toUpperCase()+action.slice(1)} isn't available here`, `A website can't ${action} your computer — browsers are sandboxed away from OS controls for safety. A desktop app (like the original AURA spec) would be needed for that. Understood?`);
+      reply = ok ? `Got it — just so you know, I genuinely can't ${action} your machine from a browser tab.` : "Okay.";
+    }
+    // open app / site
+    else if(/^(open|launch)\s+(.+)/.test(lower)){
+      const target = lower.match(/^(open|launch)\s+(.+)/)[2].trim();
+      const key = Object.keys(APP_LINKS).find(k => target.includes(k));
+      if(key){
+        window.open(APP_LINKS[key], '_blank');
+        reply = `Opening ${key[0].toUpperCase()+key.slice(1)}.`;
+      } else if(target.includes('calculator')){
+        reply = "I don't have a calculator built in yet, but Google's got one — try asking me to “search google for 12*7” style queries, or open calc from your OS.";
+      } else if(target.includes('notepad') || target.includes('notes')){
+        reply = "Your notes panel is right there on the left — I've highlighted it for you.";
+        notesList.parentElement.scrollIntoView({behavior:'smooth', block:'center'});
+      } else {
+        window.open(`https://www.google.com/search?q=${encodeURIComponent(target)}`, '_blank');
+        reply = `I don't have "${target}" registered as an app, so I searched for it instead.`;
+      }
+    }
+    // youtube search / play
+    else if(/(search youtube for|play .* on youtube|youtube search)/.test(lower)){
+      let query = lower.replace(/.*search youtube for/, '').replace(/play/, '').replace(/on youtube/, '').trim();
+      window.open(`https://www.youtube.com/results?search_query=${encodeURIComponent(query)}`, '_blank');
+      reply = `Searching YouTube for "${query}".`;
+    }
+    // google search
+    else if(/(search google for|google search|search for)/.test(lower)){
+      let query = lower.replace(/.*search google for/, '').replace(/.*search for/, '').replace('google search','').trim();
+      window.open(`https://www.google.com/search?q=${encodeURIComponent(query)}`, '_blank');
+      reply = `Searching Google for "${query}".`;
+    }
+    // wikipedia
+    else if(/wikipedia/.test(lower)){
+      let query = lower.replace(/.*wikipedia( for| search)?/, '').trim();
+      window.open(`https://en.wikipedia.org/wiki/Special:Search?search=${encodeURIComponent(query)}`, '_blank');
+      reply = `Looking up "${query}" on Wikipedia.`;
+    }
+    // fallback -> general AI query
+    else {
+      reply = await askAI(cmd);
+    }
+
+    setOrbState(''); statusLine.classList.remove('active');
+    statusLine.textContent = 'Say something, or type a command below.';
+    addEntry('aura', reply);
+    speak(reply);
+  }
+
+  // ---------- INPUT HANDLERS ----------
+  sendBtn.addEventListener('click', () => {
+    if(!textInput.value.trim()) return;
+    processCommand(textInput.value);
+    textInput.value = '';
+  });
+  textInput.addEventListener('keydown', e => {
+    if(e.key === 'Enter'){ sendBtn.click(); }
+  });
+  document.querySelectorAll('.chip').forEach(chip => {
+    chip.addEventListener('click', () => processCommand(chip.dataset.cmd));
+  });
+
+  // ---------- VOICE RECOGNITION ----------
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  let recognizing = false, recognition = null;
+
+  if(SR){
+    recognition = new SR();
+    recognition.lang = 'en-US';
+    recognition.interimResults = true;
+    recognition.continuous = false;
+
+    recognition.onstart = () => {
+      recognizing = true;
+      micBtn.classList.add('listening');
+      setOrbState('listening'); animateListeningBars();
+      statusLine.textContent = 'Listening…'; statusLine.classList.add('active');
+    };
+    recognition.onresult = (event) => {
+      let interim = '';
+      for(let i = event.resultIndex; i < event.results.length; i++){
+        interim += event.results[i][0].transcript;
+      }
+      statusLine.textContent = '"' + interim + '"';
+      if(event.results[event.results.length-1].isFinal){
+        recognition.stop();
+        processCommand(interim);
+      }
+    };
+    recognition.onerror = (e) => {
+      statusLine.textContent = e.error === 'not-allowed'
+        ? 'Microphone access was blocked — allow it in your browser to use voice.'
+        : 'Voice recognition hiccup — try again or type instead.';
+    };
+    recognition.onend = () => {
+      recognizing = false;
+      micBtn.classList.remove('listening');
+      stopBars();
+      if(orb.className.includes('listening')) setOrbState('');
+      statusLine.classList.remove('active');
+      setTimeout(()=>{ if(!recognizing) statusLine.textContent = 'Say something, or type a command below.'; }, 1400);
+    };
+
+    micBtn.addEventListener('click', () => {
+      if(recognizing){ recognition.stop(); return; }
+      try{ recognition.start(); }catch(e){}
+    });
+  } else {
+    micBtn.disabled = true;
+    micBtn.title = 'Voice recognition is not supported in this browser — try Chrome or Edge.';
+    statusLine.textContent = 'Voice input needs Chrome or Edge — typing still works everywhere.';
+  }
+
+  // ---------- SETTINGS DRAWER ----------
+  $('settingsBtn').onclick = () => $('settingsBackdrop').classList.add('open');
+  $('closeSettings').onclick = () => $('settingsBackdrop').classList.remove('open');
+  $('settingsBackdrop').addEventListener('click', e => { if(e.target.id === 'settingsBackdrop') $('settingsBackdrop').classList.remove('open'); });
+
+  $('clearLogBtn').onclick = async () => {
+    const ok = await confirmAction('Clear conversation log?', 'This removes every saved entry from this device. This can\'t be undone.');
+    if(ok){ history = []; renderLog(); saveHistory(); }
+  };
+  $('clearNotesBtn').onclick = async () => {
+    const ok = await confirmAction('Clear all notes?', 'This removes every saved note. This can\'t be undone.');
+    if(ok){ notes = []; renderNotes(); saveNotes(); }
+  };
+  $('resetAllBtn').onclick = async () => {
+    const ok = await confirmAction('Reset AURA?', 'This clears both your conversation log and your notes on this device.');
+    if(ok){ history = []; notes = []; renderLog(); renderNotes(); saveHistory(); saveNotes(); }
+  };
+
+  // ---------- INIT ----------
+  loadPersisted();
+
+})();
+</script>
+</body>
+</html>
